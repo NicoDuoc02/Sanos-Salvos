@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mascotas - Sanos & Salvos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">🐾 Sanos & Salvos</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/pets/lost" th:classappend="${status == 'LOST'} ? 'active'">Mascotas Perdidas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/pets/found" th:classappend="${status == 'FOUND'} ? 'active'">Mascotas Encontradas</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAuthenticated()">
+                        <a class="nav-link" href="/dashboard">Mi Panel</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="!isAuthenticated()">
+                        <a class="nav-link" href="/auth/login">Iniciar Sesión</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <h2 class="mb-4">
+            <span th:if="${status == 'LOST'}">🔍 Mascotas Perdidas</span>
+            <span th:if="${status == 'FOUND'}">✅ Mascotas Encontradas</span>
+        </h2>
+        
+        <div id="mapContainer" style="height: 500px; margin-bottom: 40px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 10px rgba(0,0,0,0.1);">
+            <div id="mapList"></div>
+        </div>
+        
+        <div class="row">
+            <div th:each="pet : ${pets}" class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100 pet-card">
+                    <img src="https://via.placeholder.com/300x200?text=${pet.name}" class="card-img-top" alt="${pet.name}">
+                    <div class="card-body">
+                        <h5 class="card-title" th:text="${pet.name}"></h5>
+                        <p class="card-text">
+                            <strong>Tipo:</strong> <span th:text="${pet.type}"></span><br>
+                            <strong>Color:</strong> <span th:text="${pet.color}"></span><br>
+                            <span th:if="${pet.breed}"><strong>Raza:</strong> <span th:text="${pet.breed}"></span><br></span>
+                            <strong>Reportado:</strong> <span th:text="${#calendars.format(pet.reportedAt, 'dd/MM/yyyy HH:mm')}"></span>
+                        </p>
+                        <p class="card-text text-muted" th:text="${pet.description}"></p>
+                        <p>
+                            <strong>Contacto:</strong> <span th:text="${pet.userName}"></span><br>
+                            <strong>Teléfono:</strong> <span th:text="${pet.userPhoneNumber}"></span>
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <a th:href="@{/pets/{id}(id=${pet.id})}" class="btn btn-primary btn-sm">Ver Detalles</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div th:if="${#lists.isEmpty(pets)}" class="alert alert-info text-center">
+            <h5>No hay mascotas reportadas en este momento</h5>
+            <p>Sé el primero en reportar una mascota</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Mapa global con mascotas
+        const petMap = L.map('mapList').setView([-33.8688, -151.2093], 5);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(petMap);
+        
+        // Agregar mascotas al mapa
+        const pets = /*[[${pets}]]*/ [];
+        pets.forEach(pet => {
+            const marker = L.marker([pet.latitude, pet.longitude]).addTo(petMap);
+            
+            // Circle de 5km (5000 metros)
+            L.circle([pet.latitude, pet.longitude], {
+                color: pet.status === 'LOST' ? 'red' : 'green',
+                fillColor: pet.status === 'LOST' ? 'ff0000' : '00ff00',
+                fillOpacity: 0.1,
+                radius: 5000
+            }).addTo(petMap);
+            
+            marker.bindPopup(`<strong>${pet.name}</strong><br>${pet.type} - ${pet.color}<br><a href="/pets/${pet.id}">Ver Detalles</a>`);
+        });
+    </script>
+</body>
+</html>

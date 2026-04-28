@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalle de Mascota - Sanos & Salvos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">🐾 Sanos & Salvos</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/pets/lost">Mascotas Perdidas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/pets/found">Mascotas Encontradas</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAuthenticated()">
+                        <a class="nav-link" href="/dashboard">Mi Panel</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <img src="https://via.placeholder.com/600x400?text=${pet.name}" class="card-img-top" alt="${pet.name}">
+                    <div class="card-body">
+                        <h2 th:text="${pet.name}"></h2>
+                        <p class="lead" th:text="${pet.description}"></p>
+                        
+                        <div class="row my-4">
+                            <div class="col-md-6">
+                                <h5>Información de la Mascota</h5>
+                                <ul class="list-group">
+                                    <li class="list-group-item">
+                                        <strong>Tipo:</strong> <span th:text="${pet.type}"></span>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <strong>Color:</strong> <span th:text="${pet.color}"></span>
+                                    </li>
+                                    <li class="list-group-item" th:if="${pet.breed}">
+                                        <strong>Raza:</strong> <span th:text="${pet.breed}"></span>
+                                    </li>
+                                    <li class="list-group-item" th:if="${pet.gender}">
+                                        <strong>Género:</strong> <span th:text="${pet.gender == 'M' ? 'Macho' : 'Hembra'}"></span>
+                                    </li>
+                                    <li class="list-group-item" th:if="${pet.age}">
+                                        <strong>Edad:</strong> <span th:text="${pet.age + ' años'}"></span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>Información del Reporte</h5>
+                                <ul class="list-group">
+                                    <li class="list-group-item">
+                                        <strong>Estado:</strong> 
+                                        <span th:if="${pet.status == 'LOST'}" class="badge bg-danger">Perdida</span>
+                                        <span th:if="${pet.status == 'FOUND'}" class="badge bg-success">Encontrada</span>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <strong>Fecha del Reporte:</strong> <span th:text="${#calendars.format(pet.reportedAt, 'dd/MM/yyyy HH:mm')}"></span>
+                                    </li>
+                                    <li class="list-group-item">
+                                        <strong>Estado del Reporte:</strong> 
+                                        <span th:if="${pet.reportStatus == 'ACTIVE'}" class="badge bg-warning">Activo</span>
+                                        <span th:if="${pet.reportStatus == 'RESOLVED'}" class="badge bg-success">Resuelto</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div th:if="${pet.additionalNotes}" class="alert alert-info">
+                            <strong>Notas Adicionales:</strong> <span th:text="${pet.additionalNotes}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5>Contacto del Dueño</h5>
+                    </div>
+                    <div class="card-body">
+                        <h6 th:text="${pet.userName}"></h6>
+                        <p class="mb-1">
+                            <strong>Teléfono:</strong><br>
+                            <a th:href="@{'tel:' + ${pet.userPhoneNumber}}" th:text="${pet.userPhoneNumber}"></a>
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Ubicación</h5>
+                    </div>
+                    <div id="detailMap" style="height: 300px; border-radius: 5px;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-4">
+            <a th:if="${pet.status == 'LOST'}" href="/pets/lost" class="btn btn-secondary">Volver a Mascotas Perdidas</a>
+            <a th:if="${pet.status == 'FOUND'}" href="/pets/found" class="btn btn-secondary">Volver a Mascotas Encontradas</a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script th:inline="javascript">
+        const petMap = L.map('detailMap').setView([[${pet.latitude}], [${pet.longitude}]], 13);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(petMap);
+        
+        // Marcador en ubicación central
+        L.marker([[${pet.latitude}], [${pet.longitude}]]).addTo(petMap);
+        
+        // Círculo de seguridad de 5km
+        L.circle([[${pet.latitude}], [${pet.longitude}]], {
+            color: [[${pet.status}]] === 'LOST' ? 'red' : 'green',
+            fillColor: [[${pet.status}]] === 'LOST' ? 'ff0000' : '00ff00',
+            fillOpacity: 0.1,
+            radius: 5000
+        }).addTo(petMap);
+    </script>
+</body>
+</html>
